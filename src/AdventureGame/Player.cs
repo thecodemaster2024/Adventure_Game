@@ -4,7 +4,11 @@ namespace AdventureGame;
 
 public class Player
 {
-	public Room CurrentRoom { get; private set; } public string? ReturnDirection { get; private set; }
+	public Room CurrentRoom { get; private set; }
+	public string? ReturnDirection { get; private set; }
+	public PlayerHealth Health { get; private set; } = PlayerHealth.Healthy;
+	public bool IsDefeated => Health == PlayerHealth.Defeated;
+
 
 
 	public Player(Room startingRoom)
@@ -14,6 +18,12 @@ public class Player
 
 	public bool TryMove(string direction, out string message)
 {
+	return TryMove(direction, out message, out _);
+}
+
+public bool TryMove(string direction, out string message, out bool fatalEncounter)
+{
+	fatalEncounter = false;
 	if (direction != NORTH && direction != SOUTH && direction != EAST && direction != WEST)
 	{
 		message = $"Unknown direction {direction}. Choose {NORTH}, {SOUTH}, {EAST}, or {WEST}.";
@@ -36,6 +46,13 @@ public class Player
 		return false;
 	}
 
+	Goblin? guard = CurrentRoom.FindGuard(direction);
+
+	if (guard is not null && guard.TryBlockPassage(this, direction, out message, out fatalEncounter))
+	{
+		return false;
+	}
+
 	ReturnDirection = direction switch
 	{
 		NORTH => SOUTH,
@@ -50,50 +67,62 @@ public class Player
 	return true;
 }
 
-	
+
 	private readonly List<Item> _inventory = new List<Item>();
 
 	public Item? FindItem(string itemName)
-{
-	return _inventory.Find(item =>
-		string.Equals(item.Name, itemName, StringComparison.OrdinalIgnoreCase));
-}
+	{
+		return _inventory.Find(item =>
+			string.Equals(item.Name, itemName, StringComparison.OrdinalIgnoreCase));
+	}
 
 
 	public IReadOnlyList<Item> Inventory => _inventory.AsReadOnly();
 
 	public bool TryTake(string itemName, out string message)
-{
-	Item? item = CurrentRoom.FindItem(itemName);
-
-	if (item is null)
 	{
-		message = $"There is no {itemName} in {CurrentRoom.Name}.";
-		return false;
+		Item? item = CurrentRoom.FindItem(itemName);
+
+		if (item is null)
+		{
+			message = $"There is no {itemName} in {CurrentRoom.Name}.";
+			return false;
+		}
+
+		CurrentRoom.RemoveItem(item);
+		_inventory.Add(item);
+		message = $"You take the {item.Name}.";
+		return true;
 	}
 
-	CurrentRoom.RemoveItem(item);
-	_inventory.Add(item);
-	message = $"You take the {item.Name}.";
-	return true;
-}
-
-public bool TryDrop(string itemName, out string message)
-{
-	int matchIndex = _inventory.FindIndex(item =>
-		string.Equals(item.Name, itemName, StringComparison.OrdinalIgnoreCase));
-
-	if (matchIndex < 0)
+	public bool TryDrop(string itemName, out string message)
 	{
-		message = $"You are not carrying {itemName}.";
-		return false;
-	}
+		int matchIndex = _inventory.FindIndex(item =>
+			string.Equals(item.Name, itemName, StringComparison.OrdinalIgnoreCase));
 
-	Item item = _inventory[matchIndex];
-	CurrentRoom.PlaceItem(item);
-	_inventory.RemoveAt(matchIndex);
-	message = $"You drop the {item.Name}.";
-	return true;
+		if (matchIndex < 0)
+		{
+			message = $"You are not carrying {itemName}.";
+			return false;
+		}
+
+		Item item = _inventory[matchIndex];
+		CurrentRoom.PlaceItem(item);
+		_inventory.RemoveAt(matchIndex);
+		message = $"You drop the {item.Name}.";
+		return true;
+	}
+	public void Defeat()
+{
+	Health = PlayerHealth.Defeated;
 }
-	
+
+public PlayerHealth ReceiveGoblinAttack()
+{
+	Health = Health == PlayerHealth.Healthy
+		? PlayerHealth.Wounded
+		: PlayerHealth.Defeated;
+	return Health;
+}
+
 }

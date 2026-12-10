@@ -50,14 +50,19 @@ public class Program
 		Room archive = new Room("Archive", "An archive whose shelves hold dust-covered chronicles.", false);
 		Room storage = new Room("Storage", "A small storeroom with stacked wooden crates.");
 		Room workshop = new Room("Workshop", "A quiet workshop lined with tools and benches.");
+		Room innerHall = new Room("Inner Hall", "A quiet hall behind the workshop.");
 
 		gallery.Connect(EAST, storage);
 		entrance.Connect(EAST, gallery);
 		gallery.Connect(NORTH, archive);
+		workshop.Connect(EAST, innerHall);
+
 		Item ironKey = new Item("Iron Key", "A cold iron key with a square bow.");
 		Door ironDoor = new Door("Iron Door", ironKey);
 		Lever lever = new Lever("Lever", storage, workshop, NORTH);
-storage.PlaceLever(lever);
+		storage.PlaceLever(lever);
+		Goblin goblin = new Goblin("Goblin", EAST);
+		workshop.PlaceGoblin(goblin);
 
 		Item oldCoin = new Item("Old Coin", "A tarnished coin stamped with a forgotten crest.");
 		Item copperRing = new Item("Copper Ring", "A small ring with a dull copper finish.");
@@ -70,7 +75,7 @@ storage.PlaceLever(lever);
 		archive.PlaceItem(brassToken);
 		archive.PlaceItem(ironKey);
 		gallery.AttachDoor(EAST, ironDoor);
-		
+
 
 		Player player = new Player(entrance);
 
@@ -90,10 +95,11 @@ storage.PlaceLever(lever);
 
 
 
-		Console.WriteLine("Adventure Game — Levers and Passages");
-Console.WriteLine($"Commands: {GO} <direction>, {LOOK}, {TAKE} <item name>, " +
-	$"{DROP} <item name>, {USE} <item name>, {OPEN} <object name>, " +
-	$"{INTERACT} <object name>, {INVENTORY}, {QUIT}.");
+		Console.WriteLine("Adventure Game — The Goblin Encounter");
+
+		Console.WriteLine($"Commands: {GO} <direction>, {LOOK}, {TAKE} <item name>, " +
+			$"{DROP} <item name>, {USE} <item name>, {OPEN} <object name>, " +
+			$"{INTERACT} <object name>, {INVENTORY}, {QUIT}.");
 
 
 		Program.ShowRoom(player);
@@ -149,21 +155,32 @@ Console.WriteLine($"Commands: {GO} <direction>, {LOOK}, {TAKE} <item name>, " +
 				continue;
 			}
 
-			if (!HasLight(player))
-			{
-				bool safeRetreat = verb == GO && target == player.ReturnDirection;
-				bool safeLampReactivation = verb == USE && player.FindItem(target) is Lamp p_lamp && !p_lamp.IsOn;
+			bool interrupted = false;
+if (!HasLight(player))
+{
+	bool safeRetreat = verb == GO && target == player.ReturnDirection;
+	bool safeLampReactivation = verb == USE && player.FindItem(target) is Lamp p_lamp && !p_lamp.IsOn;
 
-				if (!safeRetreat && !safeLampReactivation)
-				{
-					Console.WriteLine(selected.DescribeInterruptedAttempt());
-					Console.WriteLine("A Grue devours you. You have been defeated.");
-					break;
-				}
-			}
+	if (!safeRetreat && !safeLampReactivation)
+	{
+		Console.WriteLine(selected.DescribeInterruptedAttempt());
+		Console.WriteLine("A Grue devours you. You have been defeated.");
+		player.Defeat();
+		interrupted = true;
+	}
+}
+
+if (!interrupted)
+{
+	selected.Execute(player, target);
+}
+
+if (player.IsDefeated)
+{
+	break;
+}
 
 
-			selected.Execute(player, target);
 		}
 
 
@@ -175,47 +192,51 @@ Console.WriteLine($"Commands: {GO} <direction>, {LOOK}, {TAKE} <item name>, " +
 	}
 
 	public static void ShowRoom(Player player)
-{
-	if (!HasLight(player))
 	{
-		Console.WriteLine("It is dark. You cannot see the room or its contents.");
-		return;
-	}
-
-	Room room = player.CurrentRoom;
-	Console.WriteLine($"{room.Name}: {room.Description}");
-	Console.WriteLine($"  {NORTH}: {room.North?.Name ?? "(none)"}");
-	Console.WriteLine($"  {SOUTH}: {room.South?.Name ?? "(none)"}");
-	Console.WriteLine($"   {EAST}: {room.East?.Name ?? "(none)"}");
-	Console.WriteLine($"   {WEST}: {room.West?.Name ?? "(none)"}");
-
-	if (room.Items.Count == 0)
-	{
-		Console.WriteLine("  Items: (none)");
-	}
-	else
-	{
-		string itemList = string.Join(", ", room.Items.Select(item => item.Name));
-		Console.WriteLine($"  Items: {itemList}");
-	}
-
-	foreach (string direction in new[] { NORTH, SOUTH, EAST, WEST })
-	{
-		Door? door = room.GetDoor(direction);
-		if (door is not null)
+		if (!HasLight(player))
 		{
-			string state = door.IsOpen ? "open" : door.IsLocked ? "locked" : "closed";
-			Console.WriteLine($"  {direction} door: {door.Name} ({state})");
+			Console.WriteLine("It is dark. You cannot see the room or its contents.");
+			return;
 		}
-		
-	}
-	foreach (Lever lever in room.Levers)
+
+		Room room = player.CurrentRoom;
+		Console.WriteLine($"{room.Name}: {room.Description}");
+		Console.WriteLine($"  {NORTH}: {room.North?.Name ?? "(none)"}");
+		Console.WriteLine($"  {SOUTH}: {room.South?.Name ?? "(none)"}");
+		Console.WriteLine($"   {EAST}: {room.East?.Name ?? "(none)"}");
+		Console.WriteLine($"   {WEST}: {room.West?.Name ?? "(none)"}");
+
+		if (room.Items.Count == 0)
+		{
+			Console.WriteLine("  Items: (none)");
+		}
+		else
+		{
+			string itemList = string.Join(", ", room.Items.Select(item => item.Name));
+			Console.WriteLine($"  Items: {itemList}");
+		}
+
+		foreach (string direction in new[] { NORTH, SOUTH, EAST, WEST })
+		{
+			Door? door = room.GetDoor(direction);
+			if (door is not null)
+			{
+				string state = door.IsOpen ? "open" : door.IsLocked ? "locked" : "closed";
+				Console.WriteLine($"  {direction} door: {door.Name} ({state})");
+			}
+
+		}
+		foreach (Lever lever in room.Levers)
+		{
+			string state = lever.IsActivated ? "activated" : "inactive";
+			Console.WriteLine($"  Mechanism: {lever.Name} ({state})");
+		}
+		foreach (Goblin goblin in room.Goblins)
 {
-	string state = lever.IsActivated ? "activated" : "inactive";
-	Console.WriteLine($"  Mechanism: {lever.Name} ({state})");
+	Console.WriteLine($"  Creature: {goblin.Name}");
 }
 
-}
+	}
 
 
 	public static bool HasLight(Player player)
@@ -224,7 +245,7 @@ Console.WriteLine($"Commands: {GO} <direction>, {LOOK}, {TAKE} <item name>, " +
 		return room.IsLit ||
 			player.Inventory.OfType<Lamp>().Any(lamp => lamp.IsOn) ||
 			room.Items.OfType<Lamp>().Any(lamp => lamp.IsOn);
-			
+
 	}
-	
+
 }
