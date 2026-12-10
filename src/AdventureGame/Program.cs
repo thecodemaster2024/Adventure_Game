@@ -1,5 +1,6 @@
 ﻿using static AdventureGame.Room;
 namespace AdventureGame;
+
 using static AdventureGame.ICommand;
 using static AdventureGame.Room;
 using System.Collections.Generic;
@@ -29,18 +30,18 @@ public class Program
 		}
 	}
 
-private static ICommand? FindCommand(string verb, IReadOnlyList<ICommand> commands)
-{
-	foreach (ICommand candidate in commands)
+	private static ICommand? FindCommand(string verb, IReadOnlyList<ICommand> commands)
 	{
-		if (candidate.Verb == verb)
+		foreach (ICommand candidate in commands)
 		{
-			return candidate;
+			if (candidate.Verb == verb)
+			{
+				return candidate;
+			}
 		}
-	}
 
-	return null;
-}
+		return null;
+	}
 
 	public static void Main()
 	{
@@ -55,88 +56,99 @@ private static ICommand? FindCommand(string verb, IReadOnlyList<ICommand> comman
 		Item oldCoin = new Item("Old Coin", "A tarnished coin stamped with a forgotten crest.");
 		Item copperRing = new Item("Copper Ring", "A small ring with a dull copper finish.");
 		Item brassToken = new Item("Brass Token", "A square brass token etched with a small tower.");
+		Lamp lamp = new Lamp("Lamp", "A sturdy oil lamp with a metal switch.");
 
+		gallery.PlaceItem(lamp);
 		gallery.PlaceItem(oldCoin);
 		gallery.PlaceItem(copperRing);
 		archive.PlaceItem(brassToken);
 
 
 		Player player = new Player(entrance);
+
 		IReadOnlyList<ICommand> commands = new ICommand[]
 {
 	new GoCommand(),
 	new LookCommand(),
 	new TakeCommand(),
 	new DropCommand(),
-	new InventoryCommand()
+	new InventoryCommand(),
+	new UseCommand()
 };
 
 
-		Console.WriteLine("Adventure Game — Darkness and Grue Lab");
 
-		Console.WriteLine($"Commands: {GO} <direction>, {LOOK}, {TAKE} <item name>, {DROP} <item name>, {INVENTORY}, {QUIT}.");
+		Console.WriteLine("Adventure Game — Inheritance and Lamp Lab");
+		Console.WriteLine($"Commands: {GO} <direction>, {LOOK}, {TAKE} <item name>, {DROP} <item name>, {USE} <item name>, {INVENTORY}, {QUIT}.");
 
 
 
-		ShowRoom(player.CurrentRoom);
-		
-		
+
+		Program.ShowRoom(player);
+
+
+
 
 
 		while (true)
-{
-	Console.Write("> ");
-	string normalized = NormalizeInput(Console.ReadLine());
-
-	if (normalized.Length == 0)
-	{
-		Console.WriteLine($"Enter {GO} <direction>, {LOOK}, {TAKE} <item name>, " +
-			$"{DROP} <item name>, {INVENTORY}, or {QUIT}.");
-		continue;
-	}
-
-	string[] words = normalized.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-	string verb = words[0];
-	string target = words.Length > 1 ? string.Join(" ", words, 1, words.Length - 1) : "";
-
-	if (verb == QUIT)
-	{
-		if (words.Length != 1)
 		{
-			Console.WriteLine($"{QUIT} takes no arguments.");
-			continue;
-		}
+			Console.Write("> ");
+			string normalized = NormalizeInput(Console.ReadLine());
 
-		Console.WriteLine("You leave the dungeon.");
-		break;
-	}
+			if (normalized.Length == 0)
+			{
+				Console.WriteLine($"Enter {GO} <direction>, {LOOK}, {TAKE} <item name>, {DROP} <item name>, {USE} <item name>, {INVENTORY}, or {QUIT}.");
 
-	ICommand? selected = FindCommand(verb, commands);
+				continue;
+			}
 
-	if (selected is null)
-	{
-		Console.WriteLine($"Unknown command. Use {GO} <direction>, {LOOK}, {TAKE} <item name>, " +
-			$"{DROP} <item name>, {INVENTORY}, or {QUIT}.");
-		continue;
-	}
+			string[] words = normalized.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+			string verb = words[0];
+			string target = words.Length > 1 ? string.Join(" ", words, 1, words.Length - 1) : "";
 
-	if (!selected.HasValidArguments(words, out string syntaxMessage))
-	{
-		Console.WriteLine(syntaxMessage);
-		continue;
-	}
+			if (verb == QUIT)
+			{
+				if (words.Length != 1)
+				{
+					Console.WriteLine($"{QUIT} takes no arguments.");
+					continue;
+				}
 
+				Console.WriteLine("You leave the dungeon.");
+				break;
+			}
+
+			ICommand? selected = FindCommand(verb, commands);
+
+			if (selected is null)
+			{
+				Console.WriteLine($"Unknown command. Use {GO} <direction>, {LOOK}, {TAKE} <item name>, {DROP} <item name>, {USE} <item name>, {INVENTORY}, or {QUIT}.");
+
+				continue;
+			}
+
+			if (!selected.HasValidArguments(words, out string syntaxMessage))
+			{
+				Console.WriteLine(syntaxMessage);
+				continue;
+			}
+
+			if (!HasLight(player))
+{
 	bool safeRetreat = verb == GO && target == player.ReturnDirection;
+	bool safeLampReactivation =	verb == USE && player.FindItem(target) is Lamp p_lamp && !p_lamp.IsOn;
 
-	if (!player.CurrentRoom.IsLit && !safeRetreat)
+	if (!safeRetreat && !safeLampReactivation)
 	{
 		Console.WriteLine(selected.DescribeInterruptedAttempt());
 		Console.WriteLine("A Grue devours you. You have been defeated.");
 		break;
 	}
-
-	selected.Execute(player, target);
 }
+
+
+			selected.Execute(player, target);
+		}
 
 
 	}
@@ -146,29 +158,39 @@ private static ICommand? FindCommand(string verb, IReadOnlyList<ICommand> comman
 		return input?.Trim().ToUpperInvariant() ?? QUIT;
 	}
 
-	public static void ShowRoom(Room room)
-	{
-		if (!room.IsLit)
+	public static void ShowRoom(Player player)
 {
-	Console.WriteLine("It is dark. You cannot see the room or its contents.");
-	return;
-}
+	if (!HasLight(player))
+	{
+		Console.WriteLine("It is dark. You cannot see the room or its contents.");
+		return;
+	}
 
-		Console.WriteLine($"{room.Name}: {room.Description}");
-		Console.WriteLine($"  {NORTH}: {room.North?.Name ?? "(none)"}");
-		Console.WriteLine($"  {SOUTH}: {room.South?.Name ?? "(none)"}");
-		Console.WriteLine($"   {EAST}: {room.East?.Name ?? "(none)"}");
-		Console.WriteLine($"   {WEST}: {room.West?.Name ?? "(none)"}");
+	Room room = player.CurrentRoom;
+	Console.WriteLine($"{room.Name}: {room.Description}");
+	Console.WriteLine($"  {NORTH}: {room.North?.Name ?? "(none)"}");
+	Console.WriteLine($"  {SOUTH}: {room.South?.Name ?? "(none)"}");
+	Console.WriteLine($"   {EAST}: {room.East?.Name ?? "(none)"}");
+	Console.WriteLine($"   {WEST}: {room.West?.Name ?? "(none)"}");
 
-		if (room.Items.Count == 0)
-		{
-			Console.WriteLine("  Items: (none)");
-			return;
-		}
-
+	if (room.Items.Count == 0)
+	{
+		Console.WriteLine("  Items: (none)");
+	}
+	else
+	{
 		string itemList = string.Join(", ", room.Items.Select(item => item.Name));
 		Console.WriteLine($"  Items: {itemList}");
 	}
-	
+}
+
+
+	public static bool HasLight(Player player)
+	{
+		Room room = player.CurrentRoom;
+		return room.IsLit ||
+			player.Inventory.OfType<Lamp>().Any(lamp => lamp.IsOn) ||
+			room.Items.OfType<Lamp>().Any(lamp => lamp.IsOn);
+	}
 
 }

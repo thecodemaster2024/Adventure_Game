@@ -3,7 +3,7 @@ namespace AdventureGame;
 public class GoCommand : ICommand
 {
 	public string Verb => ICommand.GO;
-
+	
 	public bool HasValidArguments(string[] words, out string message)
 	{
 		if (words.Length == 2)
@@ -20,10 +20,12 @@ public class GoCommand : ICommand
 	{
 		bool moved = player.TryMove(target, out string message);
 		Console.WriteLine(message);
+		Program.ShowRoom(player);
 
 		if (moved)
 		{
-			Program.ShowRoom(player.CurrentRoom);
+			Program.ShowRoom(player);
+
 		}
 		else
 		{

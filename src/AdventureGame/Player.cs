@@ -38,6 +38,13 @@ public class Player
 	
 	private readonly List<Item> _inventory = new List<Item>();
 
+	public Item? FindItem(string itemName)
+{
+	return _inventory.Find(item =>
+		string.Equals(item.Name, itemName, StringComparison.OrdinalIgnoreCase));
+}
+
+
 	public IReadOnlyList<Item> Inventory => _inventory.AsReadOnly();
 
 	public bool TryTake(string itemName, out string message)
@@ -73,5 +80,5 @@ public bool TryDrop(string itemName, out string message)
 	message = $"You drop the {item.Name}.";
 	return true;
 }
-
+	
 }
