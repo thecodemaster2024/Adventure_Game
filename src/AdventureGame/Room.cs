@@ -265,5 +265,9 @@ public Goblin? FindGuard(string direction)
 
 	return null;
 }
+public bool RemoveGoblin(Goblin goblin)
+{
+	return _goblins.Remove(goblin);
+}
 
 }

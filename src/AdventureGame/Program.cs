@@ -51,7 +51,7 @@ public class Program
 		Room storage = new Room("Storage", "A small storeroom with stacked wooden crates.");
 		Room workshop = new Room("Workshop", "A quiet workshop lined with tools and benches.");
 		Room innerHall = new Room("Inner Hall", "A quiet hall behind the workshop.");
-
+		
 		gallery.Connect(EAST, storage);
 		entrance.Connect(EAST, gallery);
 		gallery.Connect(NORTH, archive);
@@ -63,6 +63,11 @@ public class Program
 		storage.PlaceLever(lever);
 		Goblin goblin = new Goblin("Goblin", EAST);
 		workshop.PlaceGoblin(goblin);
+		Weapon weapon = new Weapon("Weapon", "A balanced sword suited to fighting a Goblin.");
+Potion potion = new Potion("Potion", "A small vial of restorative medicine.");
+
+storage.PlaceItem(weapon);
+workshop.PlaceItem(potion);
 
 		Item oldCoin = new Item("Old Coin", "A tarnished coin stamped with a forgotten crest.");
 		Item copperRing = new Item("Copper Ring", "A small ring with a dull copper finish.");
@@ -95,7 +100,8 @@ public class Program
 
 
 
-		Console.WriteLine("Adventure Game — The Goblin Encounter");
+		Console.WriteLine("Adventure Game — Specialized Item Use");
+
 
 		Console.WriteLine($"Commands: {GO} <direction>, {LOOK}, {TAKE} <item name>, " +
 			$"{DROP} <item name>, {USE} <item name>, {OPEN} <object name>, " +
@@ -159,7 +165,10 @@ public class Program
 if (!HasLight(player))
 {
 	bool safeRetreat = verb == GO && target == player.ReturnDirection;
-	bool safeLampReactivation = verb == USE && player.FindItem(target) is Lamp p_lamp && !p_lamp.IsOn;
+	bool safeLampReactivation = verb == USE &&
+	UseCommand.TryParseArguments(target, out string itemName, out string? targetName) &&
+	targetName is null && player.FindItem(itemName) is Lamp p_lamp && !p_lamp.IsOn;
+
 
 	if (!safeRetreat && !safeLampReactivation)
 	{
